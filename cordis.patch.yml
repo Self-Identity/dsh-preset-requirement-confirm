@@ -4,24 +4,31 @@
 # Installed as a profile bundle layer, this patch contributes two things:
 #
 #   1. one `@deepseek-ai/dsh-agent-preset` declaration — the `requirement-confirm`
-#      preset. Everything the shipped `standard` preset mounts (0.2.2-rc.1:
+#      preset. Everything the shipped `standard` preset mounts (0.4.0-rc.2:
 #      `@deepseek-ai/dsh-web-app/presets/standard.patch.yml`) is kept, with two
 #      changes: the persona prefix carries the requirement-confirmation workflow,
 #      and `@deepseek-ai/dsh-tool-ask-user` is disabled in favour of this
 #      package's own `ask_user_question` row (`lib/tool.js`), whose schema adds
 #      the per-question `detail` explanation the shipped schema does not expose.
 #
-# 0.2.2-rc.1 notes: `list_agents` moved into the root
-# `@deepseek-ai/dsh-tool-subagent-control` plugin (its former `/list-agents`
-# subpath export is gone, and a row naming it made this whole preset fail to
-# mount and disappear from the mode picker); `dsh-tool-subagent` renamed
-# `modelSelectionSettings` to `modelSelection` and added `modelDiscovery`;
-# `dsh-tool-fs` gained `applyPatch`; `dsh-plugin-manager/tools` is now disabled
-# by a profile-context expression instead of unconditionally.
+# 0.4.0-rc.2 notes:
+#   - `progress-updates`, `tool-cordis` and `tool-document` joined `standard`.
+#   - The workflow tools (`dsh-workflow-ptc`, `dsh-tool-workflow`) and the
+#     `delegation` group were removed by upstream; the subagent tool rows now sit
+#     at preset top level and `tool-subagent-control` sets `interrupt: false`.
+#   - `tool-fs.applyPatch` now defaults to `edit`'s value, so `tool-fs` carries no
+#     `applyPatch` key and `apply_patch` is offered beside `edit` (like standard).
+#   - `skill-filesystem` lists the official `dsh-agent-preset/skills` directory so
+#     the mode exposes the shipped authoring/upgrade skills.
+#   - `list_agents` lives in the root `@deepseek-ai/dsh-tool-subagent-control`
+#     plugin (former `/list-agents` subpath is gone); `dsh-tool-subagent` uses
+#     `modelSelection` + `modelDiscovery`; `dsh-plugin-manager/tools` is disabled
+#     by a profile-context expression rather than unconditionally.
+#
 #   2. one bundle-level row for this package itself. Its host half
 #      (`lib/index.js`) is inert; the row exists so the client module graph
 #      attaches the browser half (`lib/client.js`, package.json `dsh.client`),
-#      which styles the per-question explanation under the question title.
+#      which paints the per-question explanation under the question title.
 #
 # Edits saved from the Web preset editor override this row's `config.plugins` by
 # row id from the profile patch, exactly like a shipped preset.
@@ -30,7 +37,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: requirement-confirm
-        order: 5
+        order: 6
         name: 需求确认（Requirement Confirmation）
         description: '在标准模式基础上：先拆解需求并用问卷逐题确认（含「以上皆可」与手动填写，每题带通俗解释），确认后才执行。用法：描述任务 → 回答问卷 → 提交后执行。 / Standard mode plus confirm-before-execute; usage: describe the task, answer the questionnaire, then it executes.'
         plugins:
@@ -46,6 +53,8 @@
                 2. 问卷：用 ask_user_question 一次性提交整份问卷，每个子需求对应一个问题；每题给出多个选项，其中必须包含「以上皆可」，并保留手动填写；每题的 detail 写一段通俗解释，说明这个问题在问什么、为什么需要确认。
                 3. 等待确认：用户提交问卷之前不得开始执行任务。收到答案后以答案为准细化执行方案；若答案之间冲突或仍有关键歧义，再问一轮。
                 4. 授权说明：执行中需要用户手动授权（审批）的操作，在工具参数里给出非空的 justification，用一句通俗的话说明需要什么权限、为什么需要；审批面板会把这段说明展示给用户。
+          - id: progress-updates
+            name: '@deepseek-ai/dsh-progress-updates'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -60,9 +69,6 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              # Set true to add the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
@@ -73,6 +79,9 @@
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
@@ -117,34 +126,24 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
-          - id: delegation
-            name: cordis:group
-            group: true
-            isolate:
-              workflowEngine: true
+          # Subagent tools are top-level preset rows since 0.4.0-rc.2; the
+          # workflow rows and the `delegation` group were removed upstream.
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
-              # `list_agents` is registered by this root plugin itself since
-              # 0.2.2-rc.1; the former `/list-agents` subpath no longer exists.
-              - id: tool-subagent-control
-                name: '@deepseek-ai/dsh-tool-subagent-control'
-              - id: tool-subagent
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: spawn
-                  toolName: subagent
-                  modelSelection: true
-                  modelDiscovery: true
-              - id: tool-subagent-fork
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: fork
-                  toolName: subagent_fork
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
+              interrupt: false
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent
+              modelSelection: true
+              modelDiscovery: true
+          - id: tool-subagent-fork
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: fork
+              toolName: subagent_fork
           # The shipped tool cannot carry a per-question explanation; this
           # package's row registers the same tool name with `detail` added
           # (`lib/tool.js`, resolved through the package's `./tool` export).
@@ -162,8 +161,12 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"

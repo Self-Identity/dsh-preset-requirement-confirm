@@ -3,6 +3,30 @@
 All notable changes to this package are documented here. Versions follow
 [semantic versioning](https://semver.org/).
 
+## 1.5.0 — 2026-12-31
+
+Adapted to DSH **0.4.0-rc.2**, where 1.4.0 was refused by the runtime
+(`incompatible-version`: `engines.dsh` `>=0.2.2-rc.1 <0.3.0` does not match
+`0.4.0-rc.2`) and the preset was absent from the mode picker:
+
+- `engines.dsh` is now `>=0.4.0-rc.2 <0.5.0`; `engines.node` follows the
+  release's `^24.22.3 || >=26.13.1` requirement.
+- Preset composition realigned with the 0.4.0-rc.2 `standard` preset: adds
+  `progress-updates`, `tool-cordis` and `tool-document`; drops the removed
+  `workflow-ptc` / `tool-workflow` rows and the `delegation` group; the three
+  subagent rows are top-level again and `tool-subagent-control` sets
+  `interrupt: false`; `tool-fs` no longer states `applyPatch: false` (it now
+  defaults to `edit`, so `apply_patch` is offered like `standard`);
+  `skill-filesystem` mounts the official `dsh-agent-preset/skills` directory.
+- Tool definition declares `host: 'independent'`, matching the shipped
+  `ask_user_question` row; the legacy `userQuestions.ask` and raw
+  `ctx.tools.register` contracts are unchanged in 0.4.0-rc.2.
+- Client styling selector still matches: the 0.4.0 questionnaire card keeps the
+  title block first, the optional `detail` second and the role-bearing options
+  third, with the same 24px detail margin.
+- `tools/validate.mjs` now checks the 0.4.0 composition facts and uses
+  formatting-tolerant anchors for the minified client bundle.
+
 ## 1.4.0 — 2026-11-07
 
 Adapted to DSH **0.2.2-rc.1**, where the preset was missing from the mode

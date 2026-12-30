@@ -10,16 +10,16 @@
 这个包是一个组合包，包含两半：
 
 - **Agent 预设（host）**：插入一行 `@deepseek-ai/dsh-agent-preset`，预设选择器里出现 **需求确认**。它同时通过 `./tool` 注册 `ask_user_question` 工具，schema 多一个每题可选的 `detail`。
-- **浏览器样式（client）**：把每题的说明文本刷成选项释义的灰色（左右 24px 内缩由 0.2.2 客户端自带的卡片样式负责）。
+- **浏览器样式（client）**：把每题的说明文本刷成选项释义的灰色（左右 24px 内缩由客户端自带的卡片样式负责）。
 
-> 目标客户端：DSH 桌面端 **0.2.2-rc.1**（1.4.0 起；1.3.0 及更早适配 0.2.1-rc.x，在 0.2.2 上预设会因引用了已删除的 `/list-agents` 子路径而整份挂载失败、从模式选择器里消失）。
+> 目标客户端：DSH 桌面端 **0.4.0-rc.2**（1.5.0 起；1.4.0 及更早面向 0.2.x，在 0.4.0 上会因 `engines.dsh` 不满足被运行时拒绝加载：`incompatible-version`）。
 
 **用法**：用这个模式新建会话 → 描述任务 → 回答模型发来的问卷并提交。模型只在提交后执行；需要授权的操作会在审批面板显示模型写的 `justification`。
 
 ## 安装
 
 1. 客户端侧边栏 → **插件** → **添加插件**。
-2. 填 `dsh-preset-requirement-confirm@1.4.0`（或选择本地源码目录）。
+2. 填 `dsh-preset-requirement-confirm@1.5.0`（或选择本地源码目录）。
 3. **安装** → **立即启用**；若提示「改动在下次启动生效」，重启客户端。
 4. 新建会话，在预设选择器里选 **需求确认**。
 
@@ -32,18 +32,18 @@
 
 ## 与出厂 `standard` 预设的差异
 
-对齐 **0.2.2-rc.1** 的 `standard` 组合，只做两处改动：
+对齐 **0.4.0-rc.2** 的 `standard` 组合，只做两处改动：
 
 - persona 的 `prefix` 增加四步工作流（拆解 → 问卷 → 等待确认 → 授权说明）；
 - 禁用出厂的 `@deepseek-ai/dsh-tool-ask-user` 行，由本包的 `./tool` 注册**同名**工具，schema 多一个可选的 `detail` 字段。
 
-其余行与 `standard` 完全一致（persona、agent-instructions、time-context、bash/pwsh、fs（`applyPatch: false`）、jobs、schedule、skill、goal、计划模式、压缩、委派与 workflow-ptc（`modelSelection` + `modelDiscovery`）、todo、web、present、plugin-manager、plugin-market）。`tools/validate.mjs` 会直接读取当前客户端的 `standard.patch.yml` 做逐行比对，客户升级导致组合漂移时会报错，而不会静默丢行。
+其余行与 `standard` 完全一致（persona、progress-updates、agent-instructions、time-context、bash/pwsh、fs、jobs、schedule、skill、goal、计划模式、压缩、顶层 subagent 三行（`tool-subagent-control.interrupt: false`、`modelSelection` + `modelDiscovery`）、todo、web、tool-cordis、present、tool-document、plugin-manager、plugin-market）。0.4.0 的 `tool-fs` 不再写 `applyPatch`，默认跟随 `edit`，因此本模式与 `standard` 一样提供 `apply_patch`；upstream 已删除的 `workflow-ptc` / `tool-workflow` 行、`delegation` 分组不再出现；`skill-filesystem` 与 `standard` 一样挂载 `@deepseek-ai/dsh-agent-preset/skills` 目录。`tools/validate.mjs` 会直接读取当前客户端的 `standard.patch.yml` 做逐行比对，客户升级导致组合漂移时会报错，而不会静默丢行。
 
 同名注册是刻意的：问卷卡片与工具行靠 `ask_user_question` 这个名字关联，改名会破坏「关闭卡片后从工具行重新打开」等集成。
 
 ## 为什么需要浏览器半区
 
-0.2.2 的问卷卡片（`dsh-client-ui-user-questions`）滚动区结构是：第一个子元素是**题目标题块**，第二个才是每题的 `detail` 说明块，第三个是带 `role` 的选项块。客户端已给说明块 `margin: 0 24px 8px`，与标题块的 `margin: 5px 24px 0` 内缩一致，因此**对齐已由客户端自带**；说明块仍继承卡片的主文字色。
+0.2.2 起的问卷卡片（`dsh-client-ui-user-questions`）滚动区结构是：第一个子元素是**题目标题块**，第二个才是每题的 `detail` 说明块，第三个是带 `role` 的选项块（0.4.0-rc.2 仍保持这一结构与顺序）。客户端已给说明块 `margin: 0 24px 8px`，与标题块的 `margin: 5px 24px 0` 内缩一致，因此**对齐已由客户端自带**；说明块仍继承卡片的主文字色。
 
 浏览器半区只补一条规则：
 
@@ -66,9 +66,9 @@
 
 ## 兼容性
 
-目标客户端 **0.2.2-rc.1**（`package.json` 的 `engines.dsh` 声明为 `>=0.2.2-rc.1 <0.3.0`）。全部 JavaScript 都不 import `@deepseek-ai/*`：host 半区只用 `ctx.tools.register()` 与 `ctx.userQuestions.ask()`，client 半区只用浏览器模块加载器与 DOM。
+目标客户端 **0.4.0-rc.2**（`package.json` 的 `engines.dsh` 声明为 `>=0.4.0-rc.2 <0.5.0`；`engines.node` 跟随该版本要求 `^24.22.3 || >=26.13.1`）。全部 JavaScript 都不 import `@deepseek-ai/*`：host 半区只用 `ctx.tools.register()` 与 `ctx.userQuestions.ask()`，client 半区只用浏览器模块加载器与 DOM。
 
-已在 0.2.2-rc.1 上核对：`ask_user_question` 的旧版（`legacy`）请求/结果形状未变、`register()` 仍接受原始定义（`parameters` JSON Schema + `output { schema, render }`）、`userQuestions` 仍接受并回传 `detail`、`dsh.client` 清单字段（`platform` / `immediately`）与 `window.__ModuleLoader__.load` 包装未变。
+已在 0.4.0-rc.2 上核对：`ask_user_question` 的旧版（`legacy`）请求/结果形状未变、`ctx.tools.register()` 仍接受原始定义（`parameters` JSON Schema + `output { schema, render }`，工具声明 `host: 'independent'`，与出厂的 `ask_user_question` 一致）、`userQuestions` 仍接受并回传 `detail`、`dsh.client` 清单字段（`platform` / `immediately`）与 `window.__ModuleLoader__.load` 包装未变。
 
 ## 目录结构
 

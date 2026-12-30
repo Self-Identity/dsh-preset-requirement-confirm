@@ -107,7 +107,7 @@ check('entry files exist', ['.', './tool', './client'].every((key) => fs.existsS
 check('icon declared and present', manifest.icon === './icon.svg' && fs.existsSync(path.join(ROOT, 'icon.svg')) && fs.readFileSync(path.join(ROOT, 'icon.svg'), 'utf8').trimStart().startsWith('<svg'))
 check('locale exports declared', ['./locale/en.json', './locale/zh.json'].every((key) => typeof manifest.exports?.[key] === 'string'))
 check('files include locale and icon', Array.isArray(manifest.files) && manifest.files.includes('locale') && manifest.files.includes('icon.svg'))
-check('engines.dsh targets 0.2.2', String(manifest.engines?.dsh).startsWith('>=0.2.2-rc.1'))
+check('engines.dsh targets 0.4.0', String(manifest.engines?.dsh).startsWith('>=0.4.0-rc.2'))
 
 const JsTag = new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar' })
 const yamlSchema = yaml.DEFAULT_SCHEMA.extend([JsTag])
@@ -120,7 +120,7 @@ check('preset row', presetRow.id === 'preset-requirement-confirm' && presetRow.n
 check('bundle row names the package root', bundleRow.id === 'client-ui-requirement-questionnaire' && bundleRow.name === PKG)
 
 const preset = presetRow.config
-check('preset identity', preset.id === 'requirement-confirm' && preset.order === 5 && String(preset.name).startsWith('需求确认'))
+check('preset identity', preset.id === 'requirement-confirm' && preset.order === 6 && String(preset.name).startsWith('需求确认'))
 const collect = (rows, out = []) => {
   for (const row of rows) {
     if (row === null || typeof row !== 'object') continue
@@ -139,14 +139,22 @@ check('persona workflow kept', String(preset.plugins[0].config.prefix).includes(
 check('preset name is bilingual', String(preset.name).includes('需求确认') && String(preset.name).includes('Requirement Confirmation'))
 check('preset description is bilingual and carries the flow', String(preset.description).includes('用法') && String(preset.description).includes('Standard mode plus confirm-before-execute'))
 
-// 0.2.2-rc.1 composition facts that made the 0.2.1 preset fail to mount.
+// 0.4.0-rc.2 composition facts (and the 0.2.2 lessons that must stay fixed).
 check('no removed /list-agents row', !presetRows.some((row) => String(row.name).endsWith('/list-agents')))
+check('no removed workflow rows', !presetRows.some((row) => ['dsh-workflow-ptc', 'dsh-tool-workflow'].includes(String(row.name).replace(/^@deepseek-ai\//, ''))))
+check('no delegation group', rowById.get('delegation') === undefined)
 const subagentRow = rowById.get('tool-subagent')
-check('subagent uses 0.2.2 model keys', subagentRow?.config?.modelSelection === true
+check('subagent uses model keys at top level', subagentRow?.config?.modelSelection === true
   && subagentRow?.config?.modelDiscovery === true
   && !('modelSelectionSettings' in (subagentRow?.config ?? {})))
-check('fs tool keeps apply_patch off', rowById.get('tool-fs')?.config?.applyPatch === false)
-check('plugin-manager row keeps the 0.2.2 condition', typeof rowById.get('tool-plugin-manager')?.disabled === 'string')
+check('subagent control disables interrupt', rowById.get('tool-subagent-control')?.config?.interrupt === false)
+check('progress-updates row present', rowById.get('progress-updates')?.name === '@deepseek-ai/dsh-progress-updates')
+check('fs tool follows the 0.4.0 apply_patch default', rowById.get('tool-fs')?.config === undefined)
+check('official skills dir configured', String(rowById.get('skill-filesystem')?.config?.customSkillDirs?.[0]).includes('dsh-agent-preset')
+  && String(rowById.get('skill-filesystem')?.config?.customSkillDirs?.[0]).includes("'skills'"))
+check('tool-cordis row present', rowById.get('tool-cordis')?.name === '@deepseek-ai/dsh-tool-cordis')
+check('tool-document row present', rowById.get('tool-document')?.name === '@deepseek-ai/dsh-tool-document')
+check('plugin-manager row keeps the profile condition', typeof rowById.get('tool-plugin-manager')?.disabled === 'string')
 
 const host = await import(pathToFileURL(path.join(ROOT, 'lib/index.js')).href)
 check('bundle host half inert', host.name === 'preset-requirement-confirm-host' && host.apply() === undefined)
@@ -161,6 +169,7 @@ tool.apply({
 const definition = registered[0]
 check('tool registers ask_user_question', registered.length === 1 && definition.name === 'ask_user_question')
 check('tool satisfies register() contract', typeof definition.output?.schema === 'object' && typeof definition.output?.render === 'function')
+check('tool is host-independent', definition.host === 'independent')
 check('tool schema carries detail', 'detail' in definition.parameters.properties.questions.items.properties)
 check('tool description carries skip semantics', /skipped that question/.test(definition.description))
 const result = await definition.execute(
@@ -221,12 +230,12 @@ const official = argOf('--official') !== undefined
 if (official === undefined) {
   skip('official client anchors', 'no user-questions client bundle found')
 } else {
-  check('official: scroll marker', official.includes('"data-question-scroll": true'))
+  check('official: scroll marker', /["']data-question-scroll["']\s*:\s*(true|!0)/.test(official))
   check('official: title block precedes detail', official.indexOf('css_default.questionTitle') !== -1
     && official.indexOf('css_default.questionTitle') < official.indexOf('css_default.detail'))
   check('official: detail precedes options', official.indexOf('css_default.detail') < official.indexOf('css_default.options'))
-  check('official: options carry a role', official.includes('role: question.multiSelect === true ? "group" : "radiogroup"'))
-  check('official: 24px title inset', official.includes('padding:20px 16px 0 24px'))
+  check('official: options carry a role', /role\s*:\s*question\.multiSelect\s*===\s*true\s*\?\s*[`"']group[`"']\s*:\s*[`"']radiogroup[`"']/.test(official))
+  check('official: 24px title inset', /\.wnLwla_questionTitle\{[^}]*margin:5px 24px 0/.test(official))
   check('official: detail keeps the 24px margin', /\.wnLwla_detail\{[^}]*margin:0 24px 8px/.test(official))
   check('official: label-tertiary option description', /_description\{[^}]*color:var\(--dsw-alias-label-tertiary\)/.test(official))
 }

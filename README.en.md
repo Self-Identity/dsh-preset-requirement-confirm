@@ -10,16 +10,16 @@ A DSH agent preset that confirms the requirement before executing: the agent spl
 The package is a bundle with two halves:
 
 - **Agent preset (host)**: inserts an `@deepseek-ai/dsh-agent-preset` row, so **Requirement Confirmation** appears in the preset picker. It also registers the `ask_user_question` tool through `./tool`, whose schema adds an optional per-question `detail`.
-- **Browser styling (client)**: paints each question's explanation in the option-description gray (the 24px inline inset is now shipped by the 0.2.2 card itself).
+- **Browser styling (client)**: paints each question's explanation in the option-description gray (the 24px inline inset is shipped by the card itself).
 
-> Target client: DSH desktop **0.2.2-rc.1** (since 1.4.0; 1.3.0 and earlier targeted 0.2.1-rc.x and, on 0.2.2, the preset failed to mount entirely — a row referenced the removed `/list-agents` subpath, so the mode disappeared from the picker).
+> Target client: DSH desktop **0.4.0-rc.2** (since 1.5.0; 1.4.0 and earlier targeted 0.2.x and are refused on 0.4.0 with `incompatible-version` because `engines.dsh` does not match).
 
 **Usage**: start a session in this mode, describe the task, answer the questionnaire the agent sends, and submit. The agent executes only after the answers; approvals show the model-written `justification` in the approval panel.
 
 ## Install
 
 1. Client sidebar → **Plugins** → **Add plugin**.
-2. Enter `dsh-preset-requirement-confirm@1.4.0` (or choose the local source directory).
+2. Enter `dsh-preset-requirement-confirm@1.5.0` (or choose the local source directory).
 3. **Install** → **Enable now**; restart the client if it says the change takes effect on the next start.
 4. Open a new session and pick **Requirement Confirmation** in the preset selector.
 
@@ -32,18 +32,18 @@ The package is a bundle with two halves:
 
 ## Difference from the shipped `standard` preset
 
-Aligned with the `standard` composition of **0.2.2-rc.1**, with two changes:
+Aligned with the `standard` composition of **0.4.0-rc.2**, with two changes:
 
 - the persona `prefix` adds the four-step workflow (split → questionnaire → wait → authorization note);
 - the shipped `@deepseek-ai/dsh-tool-ask-user` row is disabled, and the same tool name is registered by this package's `./tool` with the extra `detail` field.
 
-Every other row is identical to `standard` (persona, agent-instructions, time-context, bash/pwsh, fs with `applyPatch: false`, jobs, schedule, skill, goal, plan mode, compaction, delegation and workflow-ptc with `modelSelection` + `modelDiscovery`, todo, web, present, plugin-manager, plugin-market). `tools/validate.mjs` reads the installed `standard.patch.yml` and compares row by row, so a client upgrade that changes the composition fails validation instead of silently dropping rows.
+Every other row is identical to `standard` (persona, progress-updates, agent-instructions, time-context, bash/pwsh, fs, jobs, schedule, skill, goal, plan mode, compaction, the three top-level subagent rows with `tool-subagent-control.interrupt: false` and `modelSelection` + `modelDiscovery`, todo, web, tool-cordis, present, tool-document, plugin-manager, plugin-market). In 0.4.0 `tool-fs` no longer states `applyPatch`; it defaults to `edit`, so this mode offers `apply_patch` like `standard`. The upstream-removed `workflow-ptc` / `tool-workflow` rows and the `delegation` group are gone; `skill-filesystem` mounts `@deepseek-ai/dsh-agent-preset/skills` like `standard`. `tools/validate.mjs` reads the installed `standard.patch.yml` and compares row by row, so a client upgrade that changes the composition fails validation instead of silently dropping rows.
 
 Registering the same tool name is intentional: the questionnaire card and the tool row are associated by the name `ask_user_question`, and renaming it would break integrations such as reopening a closed card from the tool row.
 
 ## Why the client half is needed
 
-The 0.2.2 questionnaire card (`dsh-client-ui-user-questions`) lays out its scroll area as: the **question-title block** first, the per-question `detail` explanation second, and the role-bearing options block third. The client already gives the detail block `margin: 0 24px 8px`, matching the title block's `margin: 5px 24px 0`, so **alignment is shipped**; the detail block still inherits the card's primary label color.
+The 0.2.2+ questionnaire card (`dsh-client-ui-user-questions`) lays out its scroll area as: the **question-title block** first, the per-question `detail` explanation second, and the role-bearing options block third (0.4.0-rc.2 keeps that structure and order). The client already gives the detail block `margin: 0 24px 8px`, matching the title block's `margin: 5px 24px 0`, so **alignment is shipped**; the detail block still inherits the card's primary label color.
 
 The browser half injects one rule:
 
@@ -66,9 +66,9 @@ The selector anchors on structure, not on class names: CSS-module class names ch
 
 ## Compatibility
 
-Target client **0.2.2-rc.1** (`engines.dsh` declares `>=0.2.2-rc.1 <0.3.0`). All JavaScript avoids `@deepseek-ai/*` imports: the host half uses only `ctx.tools.register()` and `ctx.userQuestions.ask()`, and the client half uses the browser module loader plus the DOM.
+Target client **0.4.0-rc.2** (`engines.dsh` declares `>=0.4.0-rc.2 <0.5.0`; `engines.node` follows that release's requirement `^24.22.3 || >=26.13.1`). All JavaScript avoids `@deepseek-ai/*` imports: the host half uses only `ctx.tools.register()` and `ctx.userQuestions.ask()`, and the client half uses the browser module loader plus the DOM.
 
-Verified on 0.2.2-rc.1: the legacy `ask_user_question` request/result shape is unchanged, `register()` still accepts a raw definition (`parameters` JSON Schema plus `output { schema, render }`), `userQuestions` still accepts and returns `detail`, and the `dsh.client` manifest fields (`platform` / `immediately`) and the `window.__ModuleLoader__.load` wrapper are unchanged.
+Verified on 0.4.0-rc.2: the legacy `ask_user_question` request/result shape is unchanged, `ctx.tools.register()` still accepts a raw definition (`parameters` JSON Schema plus `output { schema, render }`; the tool declares `host: 'independent'` like the shipped `ask_user_question`), `userQuestions` still accepts and returns `detail`, and the `dsh.client` manifest fields (`platform` / `immediately`) and the `window.__ModuleLoader__.load` wrapper are unchanged.
 
 ## Layout
 
